@@ -1,0 +1,1672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SHIV SHAKTI TRANSPORT - Freight Calculator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- jsPDF + autoTable for WebView / APK PDF Export -->
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tailwind Configuration -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Hide number input spinners for a cleaner mobile app feel */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #334155;
+        }
+
+        /* Print-Ready A4 Landscape Excel Sheet Styling (Desktop Browser Fallback) */
+        #printInvoice {
+            display: none;
+        }
+        @media print {
+            @page {
+                size: A4 landscape;
+                margin: 10mm;
+            }
+            html, body {
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            #appShell, #toast {
+                display: none !important;
+            }
+            #printInvoice {
+                display: block !important;
+                width: 100% !important;
+                color: #000000 !important;
+                font-family: Arial, 'Inter', sans-serif !important;
+            }
+            .excel-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 11px;
+                table-layout: auto;
+            }
+            .excel-table th,
+            .excel-table td {
+                border: 1px solid #9ca3af;
+                padding: 6px 5px;
+                text-align: center;
+                vertical-align: middle;
+                white-space: nowrap;
+            }
+            .excel-table th {
+                background-color: #e0e7ff !important;
+                color: #0f172a !important;
+                font-weight: 700;
+                font-size: 10.5px;
+                line-height: 1.25;
+                white-space: normal;
+            }
+            .excel-table tbody td {
+                background-color: #ffffff !important;
+                color: #111827 !important;
+                font-weight: 500;
+            }
+            .excel-table tr.excel-total-row td {
+                color: #dc2626 !important;
+                font-weight: 800 !important;
+                background-color: rgb(255, 255, 0) !important;
+                border-top: 1.5px solid #6b7280;
+                border-bottom: 1.5px solid #6b7280;
+            }
+            .excel-table tbody td.col-discount {
+                color: #ea580c !important;
+                font-weight: 800 !important;
+            }
+            .excel-table tbody td.col-payble {
+                color: #16a34a !important;
+                font-weight: 800 !important;
+            }
+            .excel-table tbody tr.excel-total-row td.col-discount,
+            .excel-table tbody tr.excel-total-row td.col-payble {
+                color: #dc2626 !important;
+                font-weight: 800 !important;
+            }
+            .print-break-inside-avoid {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+        }
+
+
+        /* Premium navy + yellow compact redesign (visual-only; calculation logic untouched) */
+        :root { color-scheme: light; }
+        body { background: #e8eef8 !important; }
+        #appShell {
+            max-width: 480px !important;
+            background: #f7f9fd !important;
+            border: 1px solid #c7d5ed !important;
+            border-radius: 22px !important;
+            box-shadow: 0 14px 38px rgba(10,35,80,.18) !important;
+        }
+        #appShell > header {
+            background: linear-gradient(115deg,#061d4d 0%,#073b8c 62%,#0b55b7 100%) !important;
+            padding: 9px 12px !important;
+            min-height: 58px;
+            border-bottom: 3px solid #f5c928;
+        }
+        #appShell > header h1 { font-size: 14px !important; letter-spacing: .035em !important; }
+        #appShell > header p { color: #dce9ff !important; font-size: 9px !important; }
+        #themeToggleBtn { width: 29px !important; height: 29px !important; }
+        #resetBtnTop { width: 35px !important; height: 35px !important; }
+        #appShell main { padding: 8px !important; gap: 7px !important; }
+        #modeSingleBtn, #modeMultipleBtn { padding-top: 7px !important; padding-bottom: 7px !important; }
+        #appShell main > section:first-of-type {
+            background: linear-gradient(120deg,#06245c,#0751ad) !important;
+            border: 1px solid #f3cb35 !important;
+            padding: 9px 12px !important;
+            border-radius: 14px !important;
+            color: #fff !important;
+            box-shadow: 0 4px 12px rgba(4,35,90,.16) !important;
+        }
+        #headerSummaryLabel { color: #e5efff !important; }
+        #netPayableDisplay { color: #ffdc35 !important; font-size: 27px !important; }
+        #headerChallanCountBadge { background: #fff7d6 !important; color: #08285e !important; }
+        #appShell main > section:first-of-type .bg-slate-100,
+        #appShell main > section:first-of-type .bg-rose-50 { background: rgba(255,255,255,.14) !important; color: white !important; border-color: rgba(255,255,255,.25) !important; }
+        #challansContainer { gap: 7px !important; }
+        #challansContainer > div { gap: 7px !important; }
+        #challansContainer > div > div,
+        #appShell main > section:not(:first-of-type) {
+            border-radius: 13px !important;
+            padding: 9px !important;
+            border-color: #cfdaeb !important;
+            box-shadow: 0 2px 7px rgba(15,45,90,.06) !important;
+        }
+        #challansContainer h3 { margin-bottom: 6px !important; color: #0b2e69 !important; }
+        #challansContainer label { margin-bottom: 2px !important; }
+        #challansContainer input { min-height: 30px !important; padding-top: 5px !important; padding-bottom: 5px !important; border-radius: 7px !important; }
+        #challansContainer .rounded-2xl { border-radius: 11px !important; }
+        #challansContainer .p-3, #challansContainer .p-3\.5 { padding: 8px !important; }
+        #challansContainer .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 7px !important; }
+        #challansContainer .space-y-2 > :not([hidden]) ~ :not([hidden]) { margin-top: 5px !important; }
+        #challansContainer .py-2 { padding-top: 5px !important; padding-bottom: 5px !important; }
+        #challansContainer .py-2\.5 { padding-top: 6px !important; padding-bottom: 6px !important; }
+        #challansContainer [data-role="card-payable"] { color: #ffda32 !important; }
+        #appShell main > section:last-of-type { padding: 9px !important; }
+        #breakdownTitle { color: #0b2e69 !important; }
+        #breakdownNetPayableTop { color: #0b4ba4 !important; }
+        #breakdownNetPayable { color: #082d70 !important; }
+        #appShell footer {
+            padding: 8px !important;
+            background: #071f50 !important;
+            border-top: 2px solid #f2c72d !important;
+            gap: 6px !important;
+        }
+        #appShell footer button { min-height: 34px; border-radius: 8px !important; font-size: 10px !important; padding-top: 6px !important; padding-bottom: 6px !important; }
+        #resetBtnBottom { background: #fff !important; color: #0a2b66 !important; }
+        #exportPdfBtn { background: #e52c35 !important; }
+        #sharePdfBtn { background: #16a34a !important; }
+        #copyBtn { background: #f2c72d !important; color: #102b59 !important; }
+        #addChallanBtn { padding: 7px !important; border-radius: 9px !important; }
+        @media (max-width: 380px) {
+            #appShell { border-radius: 0 !important; }
+            #appShell main { padding: 6px !important; }
+            #appShell footer button { font-size: 9px !important; gap: 3px !important; }
+            #appShell footer button svg { width: 12px !important; height: 12px !important; }
+        }
+        @media (min-width: 600px) {
+            body { padding-top: 14px !important; padding-bottom: 14px !important; }
+        }
+
+        /* Green payable amounts and clear challan mode selection */
+        #netPayableDisplay,
+        #netPayableDisplayDark,
+        #challansContainer [data-role="card-payable"],
+        #breakdownNetPayableTop,
+        #breakdownNetPayable {
+            color: #16a34a !important;
+        }
+        #appShell main > div:has(> #modeSingleBtn) {
+            background: linear-gradient(110deg, #1d4ed8, #3046c9) !important;
+            border: 1px solid rgba(255,255,255,.18) !important;
+            border-radius: 18px !important;
+            padding: 6px !important;
+            gap: 6px !important;
+            box-shadow: 0 4px 12px rgba(30,64,175,.18) !important;
+        }
+        #modeSingleBtn, #modeMultipleBtn {
+            border: 1px solid rgba(34,197,94,.55) !important;
+            background: rgba(34,197,94,.22) !important;
+            color: #dcfce7 !important;
+            box-shadow: none !important;
+            opacity: 1 !important;
+            filter: none !important;
+            transition: background-color .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease !important;
+        }
+        #modeSingleBtn.mode-selected,
+        #modeMultipleBtn.mode-selected {
+            background: #ffffff !important;
+            color: #2453b8 !important;
+            border-color: #ffffff !important;
+            box-shadow: 0 2px 8px rgba(15,23,42,.18) !important;
+            opacity: 1 !important;
+            filter: none !important;
+        }
+
+    </style>
+</head>
+<body class="bg-slate-200 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col items-center justify-start sm:py-5 sm:px-3 transition-colors duration-200">
+
+    <!-- Phone App Shell (max-w-[420px] centered on desktop, full-bleed on mobile) -->
+    <div id="appShell" class="w-full max-w-[420px] bg-[#F1F5F9] dark:bg-[#0B1120] sm:rounded-[30px] shadow-2xl shadow-slate-400/40 dark:shadow-black/70 overflow-hidden flex flex-col min-h-screen sm:min-h-0 border-0 sm:border border-slate-300/70 dark:border-slate-800 transition-colors duration-200">
+
+        <!-- 1. Top Header Bar -->
+        <header class="bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] dark:from-[#0F172A] dark:to-[#1E293B] text-white px-4 py-3.5 flex items-center justify-between gap-2 shadow-sm dark:border-b dark:border-slate-800 transition-colors duration-200">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <!-- Filled Truck SVG Icon -->
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7 text-white dark:text-blue-400 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>
+                </svg>
+                <div class="min-w-0">
+                    <h1 class="text-[14px] font-extrabold tracking-tight leading-tight uppercase truncate text-white">SHIV SHAKTI TRANSPORT</h1>
+                    <p class="text-[9.5px] font-medium text-blue-100/95 dark:text-slate-400 truncate mt-0.5">Prop: Sumit Kumar Patel | Mob: 9438642597</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+                <!-- Subtle Sun/Moon Theme Toggle -->
+                <button id="themeToggleBtn" type="button" title="Switch Light / Dark Theme"
+                    class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 dark:bg-slate-800 dark:hover:bg-slate-700 active:scale-95 transition-all flex items-center justify-center text-white dark:text-cyan-300">
+                    <svg id="themeIconMoon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+                    </svg>
+                    <svg id="themeIconSun" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="5" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
+                    </svg>
+                </button>
+
+                <!-- Circular White Reset Button -->
+                <button id="resetBtnTop" type="button" title="Reset All"
+                    class="w-10 h-10 rounded-full bg-white text-[#1D4ED8] dark:bg-slate-800 dark:text-slate-200 dark:border dark:border-slate-600 shadow-sm hover:bg-blue-50 dark:hover:bg-slate-700 active:scale-95 transition-all flex flex-col items-center justify-center leading-none">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    <span class="text-[7px] font-bold tracking-tight mt-0.5">Reset</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Scrollable Content -->
+        <main class="flex-1 p-3 space-y-2.5">
+
+            <!-- 2. Segmented Mode Toggle -->
+            <div class="bg-slate-200/90 dark:bg-[#151E2E] p-1 rounded-full flex items-center gap-1 border border-slate-300/60 dark:border-[#26334D]">
+                <button id="modeSingleBtn" type="button"
+                    class="flex-1 py-1.5 text-[11.5px] font-bold rounded-full transition-all bg-white text-slate-900 shadow-sm dark:bg-blue-600 dark:text-white">
+                    Single Challan
+                </button>
+                <button id="modeMultipleBtn" type="button"
+                    class="flex-1 py-1.5 text-[11.5px] font-bold rounded-full transition-all text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
+                    Multiple Challan
+                </button>
+            </div>
+
+            <!-- 3. Summary Card -->
+            <section class="bg-white dark:bg-[#0F172A] border border-slate-200/90 dark:border-cyan-400/50 dark:shadow-[0_0_20px_rgba(34,211,238,0.18)] rounded-2xl p-3.5 shadow-sm transition-all">
+                <!-- Light Mode Layout -->
+                <div class="dark:hidden">
+                    <div class="flex items-center justify-between">
+                        <p id="headerSummaryLabel" class="text-[11px] font-bold text-slate-600">Net Payable</p>
+                        <span id="headerChallanCountBadge" class="hidden text-[9.5px] font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-full">1 Challan</span>
+                    </div>
+                    <h2 id="netPayableDisplay" class="text-[28px] font-extrabold tracking-tight text-slate-950 leading-tight mt-0.5">₹0.00</h2>
+                    <div class="flex items-center gap-1.5 mt-2.5 overflow-x-auto no-scrollbar">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-100 text-slate-700 border border-slate-200/70 whitespace-nowrap">
+                            Gross Amt: <span id="grossDisplayHeader" class="ml-1">₹0</span>
+                        </span>
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-50 text-rose-600 border border-rose-200/70 whitespace-nowrap">
+                            Deduction: <span id="totalDeductionsHeader" class="ml-1">-₹0</span>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Dark Mode Layout -->
+                <div class="hidden dark:flex flex-col items-center justify-center py-1.5 text-center">
+                    <h2 id="netPayableDisplayDark" class="text-[30px] font-extrabold tracking-tight text-cyan-300 leading-tight">₹0.00</h2>
+                    <p id="headerSummaryLabelDark" class="text-[11px] font-medium text-slate-400 mt-0.5">Payable Amount</p>
+                </div>
+            </section>
+
+            <!-- 4. Dynamic Challan Form Cards Container -->
+            <div id="challansContainer" class="space-y-2.5"></div>
+
+            <!-- Add Challan Button (Multiple Mode Only) -->
+            <button id="addChallanBtn" type="button"
+                class="hidden w-full py-2.5 border-2 border-dashed border-slate-300 dark:border-[#26334D] bg-white/70 dark:bg-[#151E2E]/60 hover:bg-blue-50 dark:hover:bg-slate-800/80 active:scale-[0.99] text-slate-700 dark:text-blue-400 font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-1.5">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                Add Another Challan
+            </button>
+
+            <!-- 5. Payable Breakdown / Grand Total Card -->
+            <section class="bg-white dark:bg-[#151E2E] rounded-2xl p-3 shadow-sm border border-slate-200/90 dark:border-[#26334D] transition-colors">
+                <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-slate-100 dark:border-[#26334D]">
+                    <h2 id="breakdownTitle" class="text-xs font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">Payable Breakdown</h2>
+                    <span id="breakdownNetPayableTop" class="text-xs font-extrabold text-slate-950 dark:text-cyan-300">₹0.00</span>
+                </div>
+
+                <div class="space-y-1 text-[11px]">
+                    <div class="flex justify-between items-center text-slate-600 dark:text-slate-400">
+                        <span>Desp. Qty</span>
+                        <span id="breakdownDespQty" class="font-semibold text-slate-900 dark:text-slate-200">0.000 MT</span>
+                    </div>
+                    <div class="flex justify-between items-center text-slate-600 dark:text-slate-400">
+                        <span>Rec. Qty</span>
+                        <span id="breakdownRecQty" class="font-semibold text-slate-900 dark:text-slate-200">0.000 MT</span>
+                    </div>
+                    <div class="flex justify-between items-center text-slate-700 dark:text-slate-300">
+                        <span class="font-medium">Min. Qty</span>
+                        <span id="breakdownMinQty" class="font-bold text-slate-900 dark:text-white">0.000 MT</span>
+                    </div>
+                    <div class="flex justify-between items-center text-slate-700 dark:text-slate-300">
+                        <span id="breakdownFormulaLabel" class="font-medium">Gross Amt.</span>
+                        <span id="breakdownGross" class="font-bold text-slate-900 dark:text-white">₹0.00</span>
+                    </div>
+
+                    <div class="border-t border-dashed border-slate-200 dark:border-slate-700/80 my-1.5"></div>
+
+                    <div class="flex justify-between items-center text-slate-600 dark:text-slate-400">
+                        <span id="breakdownPercentLabel">TDS (1%)</span>
+                        <span id="breakdownPercent" class="font-semibold text-rose-600 dark:text-rose-400">- ₹0.00</span>
+                    </div>
+                    <div class="flex justify-between items-center text-slate-600 dark:text-slate-400">
+                        <span>Short Amt</span>
+                        <span id="breakdownShortAmt" class="font-semibold text-rose-600 dark:text-rose-400">- ₹0.00</span>
+                    </div>
+                    <div class="flex justify-between items-center text-slate-600 dark:text-slate-400">
+                        <span>HSD Amt</span>
+                        <span id="breakdownHsdAmt" class="font-semibold text-rose-600 dark:text-rose-400">- ₹0.00</span>
+                    </div>
+                    <div class="flex justify-between items-center text-slate-600 dark:text-slate-400">
+                        <span>Bilty Adv</span>
+                        <span id="breakdownBiltyAdv" class="font-semibold text-rose-600 dark:text-rose-400">- ₹0.00</span>
+                    </div>
+                    <div class="flex justify-between items-center text-slate-600 dark:text-slate-400">
+                        <span>Adv</span>
+                        <span id="breakdownAdv" class="font-semibold text-rose-600 dark:text-rose-400">- ₹0.00</span>
+                    </div>
+                    <div class="flex justify-between items-center text-slate-600 dark:text-slate-400">
+                        <span id="breakdownDiscountLabel">Discount</span>
+                        <span id="breakdownDiscount" class="font-semibold text-rose-600 dark:text-rose-400">- ₹0.00</span>
+                    </div>
+
+                    <div class="border-t border-slate-200 dark:border-[#26334D] pt-1.5 flex justify-between items-center">
+                        <span class="font-semibold text-slate-700 dark:text-slate-300">Total Deduction</span>
+                        <span id="breakdownTotalDeductions" class="font-bold text-rose-600 dark:text-rose-400">- ₹0.00</span>
+                    </div>
+
+                    <div class="bg-slate-50 dark:bg-[#0F172A] border border-slate-200/80 dark:border-cyan-400/30 rounded-lg px-2.5 py-1.5 mt-1.5 flex justify-between items-center">
+                        <span id="breakdownNetLabel" class="font-bold text-slate-900 dark:text-slate-200">Payable Amt</span>
+                        <span id="breakdownNetPayable" class="text-xs font-extrabold text-blue-700 dark:text-cyan-300">₹0.00</span>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- 6. Sticky Bottom Action Bar (4 compact buttons in ONE horizontal row) -->
+        <footer class="p-2.5 bg-white dark:bg-[#0F172A] border-t border-slate-200 dark:border-[#26334D] flex items-center gap-1.5 sticky bottom-0 transition-colors">
+            <button id="resetBtnBottom" type="button"
+                class="flex-1 min-w-0 flex items-center justify-center gap-1 bg-white dark:bg-[#151E2E] hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-[#26334D] active:scale-[0.98] text-slate-700 dark:text-slate-200 font-bold text-[11px] py-2 px-1 rounded-xl transition-all whitespace-nowrap">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                <span>Reset</span>
+            </button>
+            <button id="exportPdfBtn" type="button"
+                class="flex-1 min-w-0 flex items-center justify-center gap-1 bg-[#EC1C24] hover:bg-[#C8141B] active:scale-[0.98] text-white font-bold text-[11px] py-2 px-1 rounded-xl shadow-sm transition-all whitespace-nowrap">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                </svg>
+                <span>PDF</span>
+            </button>
+            <button id="sharePdfBtn" type="button"
+                class="flex-1 min-w-0 flex items-center justify-center gap-1 bg-[#25D366] hover:bg-[#1EBE5D] active:scale-[0.98] text-white font-bold text-[11px] py-2 px-1 rounded-xl shadow-sm transition-all whitespace-nowrap">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                </svg>
+                <span>Share</span>
+            </button>
+            <button id="copyBtn" type="button"
+                class="flex-[1.2] min-w-0 flex items-center justify-center gap-1 bg-[#1D4ED8] hover:bg-[#1E40AF] active:scale-[0.98] text-white font-bold text-[11px] py-2 px-1.5 rounded-xl shadow-sm transition-all whitespace-nowrap">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+                <span>Summary</span>
+            </button>
+        </footer>
+    </div>
+
+    <!-- Print-Ready A4 Landscape Excel Sheet Container (Fallback) -->
+    <div id="printInvoice"></div>
+
+    <!-- Custom Toast Notification -->
+    <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 bg-slate-900 dark:bg-slate-800 text-white border border-slate-700 text-xs font-semibold px-4 py-2 rounded-full shadow-xl opacity-0 pointer-events-none transition-all duration-300 flex items-center gap-2 z-50 whitespace-nowrap">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+        <span id="toastMessage">Summary copied for WhatsApp!</span>
+    </div>
+
+    <script>
+        // Currency Formatters for Indian Rupees
+        const inrFormatter = new Intl.NumberFormat('en-IN', {
+            style: 'currency',
+            currency: 'INR',
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+
+        const inrWholeFormatter = new Intl.NumberFormat('en-IN', {
+            style: 'currency',
+            currency: 'INR',
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 2
+        });
+
+        function getTodayISO() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        // Application State
+        let mode = 'single';
+        let nextChallanId = 1;
+        let challans = [createEmptyChallan()];
+        let isDarkMode = false;
+
+        // DOM Elements
+        const themeToggleBtn = document.getElementById('themeToggleBtn');
+        const themeIconMoon = document.getElementById('themeIconMoon');
+        const themeIconSun = document.getElementById('themeIconSun');
+
+        const modeSingleBtn = document.getElementById('modeSingleBtn');
+        const modeMultipleBtn = document.getElementById('modeMultipleBtn');
+        const challansContainer = document.getElementById('challansContainer');
+        const addChallanBtn = document.getElementById('addChallanBtn');
+
+        const headerSummaryLabel = document.getElementById('headerSummaryLabel');
+        const headerChallanCountBadge = document.getElementById('headerChallanCountBadge');
+        const netPayableDisplay = document.getElementById('netPayableDisplay');
+        const grossDisplayHeader = document.getElementById('grossDisplayHeader');
+        const totalDeductionsHeader = document.getElementById('totalDeductionsHeader');
+
+        const netPayableDisplayDark = document.getElementById('netPayableDisplayDark');
+        const headerSummaryLabelDark = document.getElementById('headerSummaryLabelDark');
+
+        const breakdownTitle = document.getElementById('breakdownTitle');
+        const breakdownNetPayableTop = document.getElementById('breakdownNetPayableTop');
+        const breakdownDespQty = document.getElementById('breakdownDespQty');
+        const breakdownRecQty = document.getElementById('breakdownRecQty');
+        const breakdownMinQty = document.getElementById('breakdownMinQty');
+        const breakdownFormulaLabel = document.getElementById('breakdownFormulaLabel');
+        const breakdownGross = document.getElementById('breakdownGross');
+        const breakdownPercentLabel = document.getElementById('breakdownPercentLabel');
+        const breakdownPercent = document.getElementById('breakdownPercent');
+        const breakdownShortAmt = document.getElementById('breakdownShortAmt');
+        const breakdownHsdAmt = document.getElementById('breakdownHsdAmt');
+        const breakdownAdv = document.getElementById('breakdownAdv');
+        const breakdownBiltyAdv = document.getElementById('breakdownBiltyAdv');
+        const breakdownDiscountLabel = document.getElementById('breakdownDiscountLabel');
+        const breakdownDiscount = document.getElementById('breakdownDiscount');
+        const breakdownTotalDeductions = document.getElementById('breakdownTotalDeductions');
+        const breakdownNetLabel = document.getElementById('breakdownNetLabel');
+        const breakdownNetPayable = document.getElementById('breakdownNetPayable');
+
+        const copyBtn = document.getElementById('copyBtn');
+        const exportPdfBtn = document.getElementById('exportPdfBtn');
+        const sharePdfBtn = document.getElementById('sharePdfBtn');
+        const printInvoice = document.getElementById('printInvoice');
+        const resetBtnTop = document.getElementById('resetBtnTop');
+        const resetBtnBottom = document.getElementById('resetBtnBottom');
+        const toast = document.getElementById('toast');
+        const toastMessage = document.getElementById('toastMessage');
+
+        let toastTimer = null;
+
+        // Theme Management
+        function applyTheme(dark) {
+            isDarkMode = dark;
+            if (dark) {
+                document.documentElement.classList.add('dark');
+                themeIconMoon.classList.add('hidden');
+                themeIconSun.classList.remove('hidden');
+            } else {
+                document.documentElement.classList.remove('dark');
+                themeIconMoon.classList.remove('hidden');
+                themeIconSun.classList.add('hidden');
+            }
+            try {
+                localStorage.setItem('sst_theme', dark ? 'dark' : 'light');
+            } catch (_) {}
+        }
+
+        function toggleTheme() {
+            applyTheme(!isDarkMode);
+            showToast(isDarkMode ? 'Modern Dark theme enabled' : 'Standard Light theme enabled');
+        }
+
+        function createEmptyChallan() {
+            return {
+                id: nextChallanId++,
+                challanNo: '',
+                date: getTodayISO(),
+                transporterName: '',
+                vehicleNo: '',
+                despQty: '0.000',
+                recQty: '0.000',
+                minQtyManual: false,
+                minQty: '0.000',
+                rate: '',
+                tdsPercent: '1',
+                shortQtyManual: false,
+                shortQty: '0.000',
+                shortRatePerKg: '0',
+                shortAmt: '0.00',
+                hsdQty: '0',
+                hsdRate: '0',
+                hsdAmt: '0.00',
+                adv: '0',
+                biltyAdv: '700',
+                discount: '0',
+                discountType: 'fixed',
+                collapsed: false
+            };
+        }
+
+        function parseNum(value) {
+            const val = parseFloat(value);
+            return isNaN(val) ? 0 : val;
+        }
+
+        function fmt(amount) {
+            return inrFormatter.format(amount);
+        }
+
+        function fmtCompact(amount) {
+            return inrWholeFormatter.format(amount);
+        }
+
+        function fmtQty(qty, decimals = 3) {
+            const n = Number(qty);
+            if (isNaN(n)) return (0).toFixed(decimals);
+            return n.toFixed(decimals);
+        }
+
+        function fmtExcelAmt(val, decimals = 2) {
+            const n = Number(val);
+            if (isNaN(n)) return '0';
+            return decimals === 0 ? Math.round(n).toString() : n.toFixed(decimals);
+        }
+
+        function computeChallan(c) {
+            const despQty = parseNum(c.despQty);
+            const recQty = parseNum(c.recQty);
+            const autoMinQty = Math.min(despQty, recQty);
+            const minQty = c.minQtyManual ? parseNum(c.minQty) : autoMinQty;
+            const rate = parseNum(c.rate);
+            const tdsPercent = parseNum(c.tdsPercent);
+
+            const diffQty = despQty - recQty;
+            const autoShortQty = diffQty > 0.100 ? (diffQty - 0.100) : 0;
+            const shortQty = c.shortQtyManual ? parseNum(c.shortQty) : autoShortQty;
+            const shortRatePerKg = parseNum(c.shortRatePerKg);
+            const shortAmt = Number((shortQty * 1000 * shortRatePerKg).toFixed(2));
+
+            const hsdQty = parseNum(c.hsdQty);
+            const hsdRate = parseNum(c.hsdRate);
+            const hsdAmt = Number((hsdQty * hsdRate).toFixed(2));
+
+            const adv = parseNum(c.adv);
+            const biltyAdv = parseNum(c.biltyAdv);
+
+            const grossAmt = minQty * rate;
+            const tdsAmt = grossAmt * (tdsPercent / 100);
+
+            const discountType = c.discountType === 'percent' ? 'percent' : 'fixed';
+            const discountValue = parseNum(c.discount);
+            const discountAmt = discountType === 'percent'
+                ? Number((grossAmt * (discountValue / 100)).toFixed(2))
+                : Number(discountValue.toFixed(2));
+
+            const totalDeduction = tdsAmt + shortAmt + hsdAmt + adv + biltyAdv + discountAmt;
+            const paybleAmt = grossAmt - totalDeduction;
+
+            return {
+                despQty, recQty, minQty, rate, tdsPercent,
+                shortQty, shortRatePerKg, shortAmt,
+                hsdQty, hsdRate, hsdAmt,
+                adv, biltyAdv,
+                discountValue, discountType, discountAmt,
+                grossAmt, tdsAmt, totalDeduction, paybleAmt
+            };
+        }
+
+        function getActiveChallans() {
+            return mode === 'single' ? [challans[0]] : challans;
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        function formatDateDisplay(isoDate) {
+            if (!isoDate) return '-';
+            const parts = isoDate.split('-');
+            if (parts.length !== 3) return isoDate;
+            return `${parts[2]}-${parts[1]}-${parts[0]}`;
+        }
+
+        // Quantity values stay muted at zero and turn pure black once a value is entered.
+        function syncQuantityInputColors(wrapper) {
+            wrapper.querySelectorAll('input.quantity-input').forEach(input => {
+                const hasQuantity = input.value.trim() !== '' && parseNum(input.value) !== 0;
+                input.classList.toggle('text-black', hasQuantity);
+                input.classList.toggle('dark:text-white', hasQuantity);
+                input.classList.toggle('text-slate-400', !hasQuantity);
+                input.classList.toggle('dark:text-slate-500', !hasQuantity);
+            });
+        }
+
+        function renderChallans() {
+            challansContainer.innerHTML = '';
+            const isMultiple = mode === 'multiple';
+
+            const cardClass = 'bg-white dark:bg-[#151E2E] rounded-2xl p-3 shadow-sm border border-slate-200/90 dark:border-[#26334D] transition-colors';
+            const labelClass = 'block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-0.5';
+            const inputClass = 'w-full bg-slate-50/70 dark:bg-[#0F172A] border border-slate-200 dark:border-[#26334D] text-slate-900 dark:text-slate-100 text-[11.5px] font-semibold rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all';
+            const flexBoxClass = 'flex items-center overflow-hidden bg-slate-50/70 dark:bg-[#0F172A] border border-slate-200 dark:border-[#26334D] rounded-lg focus-within:ring-1 focus-within:ring-blue-500 focus-within:border-blue-500 transition-all';
+            const flexInputClass = 'flex-1 min-w-0 bg-transparent border-0 text-slate-900 dark:text-slate-100 text-[11.5px] font-bold px-2 py-1.5 focus:outline-none';
+            const prefixClass = 'shrink-0 pl-2 pr-0.5 text-[10.5px] font-bold text-slate-400 dark:text-slate-400 select-none';
+            const suffixClass = 'shrink-0 pr-2 pl-0.5 text-[9px] font-bold text-slate-400 dark:text-slate-400 select-none';
+
+            challans.forEach((c, index) => {
+                const calc = computeChallan(c);
+                const wrapper = document.createElement('div');
+                wrapper.className = 'space-y-2.5';
+
+                const titleLabel = c.vehicleNo.trim()
+                    ? `Entry #${index + 1} • ${c.vehicleNo.trim().toUpperCase()}`
+                    : `Entry #${index + 1}`;
+                const isPercentDiscount = calc.discountType === 'percent';
+
+                const innerCardsHtml = `
+                    <!-- Card 1: Trip Details (2x2 compact grid) -->
+                    <div class="${cardClass}">
+                        <h3 class="text-xs font-bold text-slate-900 dark:text-slate-100 mb-2">Trip Details</h3>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="${labelClass}">Challan No</label>
+                                <input type="text" data-field="challanNo" value="${escapeHtml(c.challanNo)}" placeholder="CH-101" class="${inputClass}">
+                            </div>
+                            <div>
+                                <label class="${labelClass}">Date</label>
+                                <input type="date" data-field="date" value="${escapeHtml(c.date)}" class="${inputClass}">
+                            </div>
+                            <div>
+                                <label class="${labelClass}">Transporter Name</label>
+                                <input type="text" data-field="transporterName" value="${escapeHtml(c.transporterName)}" placeholder="Enter name" class="${inputClass}">
+                            </div>
+                            <div>
+                                <label class="${labelClass}">Vehicle No</label>
+                                <input type="text" data-field="vehicleNo" value="${escapeHtml(c.vehicleNo)}" placeholder="OD-16-X-1234" class="${inputClass} uppercase">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 2: Quantities & Rate -->
+                    <div class="${cardClass}">
+                        <h3 class="text-xs font-bold text-slate-900 dark:text-slate-100 mb-2">Quantities &amp; Rate</h3>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="${labelClass}">Desp. Qty</label>
+                                <div class="${flexBoxClass}">
+                                    <input type="number" data-field="despQty" value="${escapeHtml(c.despQty)}" min="0" step="any" inputmode="decimal" placeholder="0.000" class="${flexInputClass} quantity-input">
+                                    <span class="${suffixClass}">MT</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="${labelClass}">Rec. Qty</label>
+                                <div class="${flexBoxClass}">
+                                    <input type="number" data-field="recQty" value="${escapeHtml(c.recQty)}" min="0" step="any" inputmode="decimal" placeholder="0.000" class="${flexInputClass} quantity-input">
+                                    <span class="${suffixClass}">MT</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="flex items-center justify-between text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">
+                                    <span>Min. Qty</span>
+                                    <span class="text-[8px] font-bold text-blue-600 dark:text-cyan-400">${c.minQtyManual ? 'Man' : 'Auto'}</span>
+                                </label>
+                                <div class="${flexBoxClass}">
+                                    <input type="number" data-field="minQty" value="${escapeHtml(c.minQtyManual ? c.minQty : fmtQty(calc.minQty, 3))}" min="0" step="any" inputmode="decimal" placeholder="0.000" class="${flexInputClass} quantity-input">
+                                    <span class="${suffixClass}">MT</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Row 2: Rate (Left) & Gross Amt (Right) -->
+                        <div class="flex items-end justify-between gap-3 mt-2.5">
+                            <div class="w-1/2">
+                                <label class="${labelClass}">Rate</label>
+                                <div class="${flexBoxClass}">
+                                    <span class="${prefixClass}">₹</span>
+                                    <input type="number" data-field="rate" value="${escapeHtml(c.rate)}" min="0" step="any" inputmode="decimal" placeholder="0" class="${flexInputClass} pl-1">
+                                    <span class="${suffixClass}">/MT</span>
+                                </div>
+                            </div>
+                            <div class="text-right pb-1.5">
+                                <span class="text-[11px] font-bold text-slate-700 dark:text-slate-300">Gross Amt: </span>
+                                <span data-role="gross" class="text-[12px] font-extrabold text-slate-950 dark:text-white">${fmt(calc.grossAmt)}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 3: Deductions & Advances (Screenshot-style layout with Bilty Adv & Adv swapped) -->
+                    <div class="bg-white dark:bg-[#151E2E] rounded-2xl p-3.5 shadow-sm border border-slate-200/90 dark:border-[#26334D] space-y-3 transition-colors">
+                        <!-- Header -->
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>
+                                <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">DEDUCTIONS &amp; ADVANCES</h3>
+                            </div>
+                            <span data-role="total-deductions" class="text-[12.5px] font-extrabold text-rose-600 dark:text-rose-400">- ${fmt(calc.totalDeduction)}</span>
+                        </div>
+
+                        <!-- Section 1: TDS (%) Tinted Box -->
+                        <div class="bg-rose-50/70 dark:bg-rose-950/20 border border-rose-100 dark:border-rose-900/40 rounded-2xl p-3 flex items-center justify-between gap-3">
+                            <div class="w-36 max-w-[55%]">
+                                <label class="block text-[10.5px] font-medium text-slate-600 dark:text-slate-300 mb-1">TDS (%)</label>
+                                <div class="flex items-center overflow-hidden bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-[#26334D] rounded-xl focus-within:ring-1 focus-within:ring-rose-400 focus-within:border-rose-400 transition-all">
+                                    <input type="number" data-field="tdsPercent" value="${escapeHtml(c.tdsPercent)}" min="0" step="any" inputmode="decimal" placeholder="1"
+                                        class="flex-1 min-w-0 bg-transparent border-0 text-slate-900 dark:text-white text-[13px] font-bold px-2.5 py-2 focus:outline-none">
+                                    <span class="shrink-0 pr-2.5 pl-1 text-[11px] font-bold text-slate-400 select-none">%</span>
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <span class="block text-[10.5px] font-medium text-slate-500 dark:text-slate-400 mb-1">TDS Amt</span>
+                                <span data-role="tds-amount" class="block text-[15px] font-extrabold text-rose-600 dark:text-rose-400">${fmt(calc.tdsAmt)}</span>
+                            </div>
+                        </div>
+
+                        <!-- Section 2: Short (MT) Tinted Box -->
+                        <div class="bg-slate-50/90 dark:bg-[#0F172A]/80 border border-slate-200/70 dark:border-[#26334D] rounded-2xl p-3 space-y-2">
+                            <div class="grid grid-cols-3 gap-2">
+                                <div>
+                                    <label class="flex items-center justify-between gap-1 text-[10px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                                        <span class="truncate">Short (MT)</span>
+                                        <span data-role="short-mode-badge" class="text-[8.5px] font-bold bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-cyan-300 px-1.5 py-0.5 rounded-md leading-none">${c.shortQtyManual ? 'Man' : 'Auto'}</span>
+                                    </label>
+                                    <input type="number" data-field="shortQty" value="${escapeHtml(c.shortQtyManual ? c.shortQty : fmtQty(calc.shortQty, 3))}" min="0" step="0.001" inputmode="decimal" placeholder="0.000"
+                                        class="w-full bg-white dark:bg-[#151E2E] border border-slate-200 dark:border-[#26334D] text-slate-900 dark:text-white text-[12px] font-bold rounded-xl px-2 py-2 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-medium text-slate-600 dark:text-slate-400 mb-1 truncate">Short / Kg (₹)</label>
+                                    <input type="number" data-field="shortRatePerKg" value="${escapeHtml(c.shortRatePerKg)}" min="0" step="any" inputmode="decimal" placeholder="0"
+                                        class="w-full bg-white dark:bg-[#151E2E] border border-slate-200 dark:border-[#26334D] text-slate-900 dark:text-white text-[12px] font-bold rounded-xl px-2 py-2 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-medium text-slate-600 dark:text-slate-400 mb-1 truncate">Short Amt (₹)</label>
+                                    <div data-role="short-amount"
+                                        class="w-full bg-rose-50/80 dark:bg-rose-950/30 border border-rose-100 dark:border-rose-900/40 text-rose-600 dark:text-rose-400 text-[12px] font-bold rounded-xl px-2 py-2 truncate">${calc.shortAmt.toFixed(2)}</div>
+                                </div>
+                            </div>
+                            <p class="text-[9.5px] font-medium text-slate-400 dark:text-slate-500">Auto: 0.100 MT relax weight • (Short MT × 1000 × ₹/kg)</p>
+                        </div>
+
+                        <!-- Section 3: HSD Qty (Ltr) Tinted Box -->
+                        <div class="bg-slate-50/90 dark:bg-[#0F172A]/80 border border-slate-200/70 dark:border-[#26334D] rounded-2xl p-3 space-y-2">
+                            <div class="grid grid-cols-3 gap-2">
+                                <div>
+                                    <label class="block text-[10px] font-medium text-slate-600 dark:text-slate-400 mb-1 truncate">HSD Qty (Ltr)</label>
+                                    <input type="number" data-field="hsdQty" value="${escapeHtml(c.hsdQty)}" min="0" step="any" inputmode="decimal" placeholder="0"
+                                        class="w-full bg-white dark:bg-[#151E2E] border border-slate-200 dark:border-[#26334D] text-slate-900 dark:text-white text-[12px] font-bold rounded-xl px-2 py-2 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-medium text-slate-600 dark:text-slate-400 mb-1 truncate">HSD Rate (₹)</label>
+                                    <input type="number" data-field="hsdRate" value="${escapeHtml(c.hsdRate)}" min="0" step="any" inputmode="decimal" placeholder="0"
+                                        class="w-full bg-white dark:bg-[#151E2E] border border-slate-200 dark:border-[#26334D] text-slate-900 dark:text-white text-[12px] font-bold rounded-xl px-2 py-2 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-medium text-slate-600 dark:text-slate-400 mb-1 truncate">HSD Amt (₹)</label>
+                                    <div data-role="hsd-amount"
+                                        class="w-full bg-rose-50/80 dark:bg-rose-950/30 border border-rose-100 dark:border-rose-900/40 text-rose-600 dark:text-rose-400 text-[12px] font-bold rounded-xl px-2 py-2 truncate">${calc.hsdAmt.toFixed(2)}</div>
+                                </div>
+                            </div>
+                            <p class="text-[9.5px] font-medium text-slate-400 dark:text-slate-500">Auto: (Ltr × Rate)</p>
+                        </div>
+
+                        <!-- Section 4: 2 Equal Columns (SWAPPED: Bilty Adv on LEFT, Adv on RIGHT) -->
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[10.5px] font-medium text-slate-600 dark:text-slate-400 mb-1">Bilty Adv (₹)</label>
+                                <div class="flex items-center overflow-hidden bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-[#26334D] rounded-xl focus-within:ring-1 focus-within:ring-blue-500 focus-within:border-blue-500 transition-all">
+                                    <span class="shrink-0 pl-2.5 pr-1 text-[11px] font-bold text-slate-400 select-none">₹</span>
+                                    <input type="number" data-field="biltyAdv" value="${escapeHtml(c.biltyAdv)}" min="0" step="any" inputmode="decimal" placeholder="700"
+                                        class="flex-1 min-w-0 bg-transparent border-0 text-slate-900 dark:text-white text-[12.5px] font-bold px-1 py-2 focus:outline-none">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-[10.5px] font-medium text-slate-600 dark:text-slate-400 mb-1">Adv (₹)</label>
+                                <div class="flex items-center overflow-hidden bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-[#26334D] rounded-xl focus-within:ring-1 focus-within:ring-blue-500 focus-within:border-blue-500 transition-all">
+                                    <span class="shrink-0 pl-2.5 pr-1 text-[11px] font-bold text-slate-400 select-none">₹</span>
+                                    <input type="number" data-field="adv" value="${escapeHtml(c.adv)}" min="0" step="any" inputmode="decimal" placeholder="0"
+                                        class="flex-1 min-w-0 bg-transparent border-0 text-slate-900 dark:text-white text-[12.5px] font-bold px-1 py-2 focus:outline-none">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Section 5: Discount (Optional) Tinted Box -->
+                        <div class="bg-slate-50/90 dark:bg-[#0F172A]/80 border border-slate-200/70 dark:border-[#26334D] rounded-2xl p-3 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <label class="text-[11px] font-semibold text-slate-700 dark:text-slate-300">Discount <span class="text-slate-400 dark:text-slate-500 font-normal">(Optional)</span></label>
+                                <div class="inline-flex bg-slate-200/80 dark:bg-[#151E2E] p-0.5 rounded-lg border border-slate-300/60 dark:border-[#26334D]">
+                                    <button type="button" data-action="discount-type" data-value="fixed"
+                                        class="px-2.5 py-1 text-[10px] font-bold rounded-md transition-all ${!isPercentDiscount ? 'bg-white dark:bg-blue-600 text-blue-700 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'}">
+                                        ₹ Fixed
+                                    </button>
+                                    <button type="button" data-action="discount-type" data-value="percent"
+                                        class="px-2.5 py-1 text-[10px] font-bold rounded-md transition-all ${isPercentDiscount ? 'bg-white dark:bg-blue-600 text-blue-700 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'}">
+                                        % Percent
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2.5">
+                                <div class="flex-1 flex items-center overflow-hidden bg-white dark:bg-[#151E2E] border border-slate-200 dark:border-[#26334D] rounded-xl focus-within:ring-1 focus-within:ring-blue-500 focus-within:border-blue-500 transition-all">
+                                    <span data-role="discount-symbol" class="shrink-0 pl-2.5 pr-1 text-[11px] font-bold text-slate-400 select-none">${isPercentDiscount ? '%' : '₹'}</span>
+                                    <input type="number" data-field="discount" value="${escapeHtml(c.discount)}" min="0" step="any" inputmode="decimal" placeholder="0"
+                                        class="flex-1 min-w-0 bg-transparent border-0 text-slate-900 dark:text-white text-[12.5px] font-bold px-1 py-2 focus:outline-none">
+                                </div>
+                                <div class="text-right shrink-0 ${isPercentDiscount ? '' : 'hidden'}" data-role="discount-calc-wrap">
+                                    <span class="block text-[9px] font-medium text-slate-500 dark:text-slate-400 leading-tight">Discount Amt</span>
+                                    <span data-role="discount-amount" class="text-[11.5px] font-extrabold text-rose-600 dark:text-rose-400">${fmt(calc.discountAmt)}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Section 6: Bottom Payble Amt Bar -->
+                        <div class="bg-slate-100/90 dark:bg-[#0F172A] border border-slate-200/70 dark:border-cyan-400/30 rounded-2xl px-3.5 py-2.5 flex items-center justify-between">
+                            <span class="text-[12.5px] font-bold text-slate-900 dark:text-slate-100">Payble Amt</span>
+                            <span data-role="card-payable" class="text-[14px] font-extrabold text-blue-700 dark:text-cyan-300">${fmt(calc.paybleAmt)}</span>
+                        </div>
+                    </div>
+                `;
+
+                if (isMultiple) {
+                    wrapper.innerHTML = `
+                        <div class="bg-white dark:bg-[#151E2E] rounded-2xl shadow-sm border border-slate-200/90 dark:border-[#26334D] overflow-hidden">
+                            <div class="flex items-center justify-between px-3.5 py-2.5 bg-white dark:bg-[#151E2E]">
+                                <button type="button" data-action="toggle" class="flex-1 text-left min-w-0">
+                                    <span data-role="card-title" class="block text-xs font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(titleLabel)}</span>
+                                    <span data-role="card-subtitle" class="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">Payable: ${fmtCompact(calc.paybleAmt)} • ${fmtQty(calc.minQty, 0)} MT</span>
+                                </button>
+                                <div class="flex items-center gap-1 shrink-0 ml-2">
+                                    ${challans.length > 1 ? `
+                                        <button type="button" data-action="delete" title="Remove Entry"
+                                            class="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/15 rounded-lg transition-all">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                            </svg>
+                                        </button>
+                                    ` : ''}
+                                    <button type="button" data-action="toggle" title="Expand / Collapse"
+                                        class="p-1.5 text-slate-400 hover:text-slate-800 dark:hover:text-white rounded-lg transition-all">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 transition-transform ${c.collapsed ? '' : 'rotate-180'}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="${c.collapsed ? 'hidden' : 'p-2.5 pt-0 space-y-2.5 border-t border-slate-100 dark:border-[#26334D] bg-slate-50/60 dark:bg-[#0B1120]/40'}">
+                                ${innerCardsHtml}
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    wrapper.innerHTML = innerCardsHtml;
+                }
+
+                syncQuantityInputColors(wrapper);
+
+                // Wire inputs
+                wrapper.querySelectorAll('input').forEach(input => {
+                    const field = input.dataset.field;
+                    if (input.readOnly) return;
+                    input.addEventListener('input', () => {
+                        if (field === 'despQty') {
+                            const prevDesp = c.despQty;
+                            c.despQty = input.value;
+                            if (!c.recQty || c.recQty === prevDesp) {
+                                c.recQty = input.value;
+                                const recInput = wrapper.querySelector('input[data-field="recQty"]');
+                                if (recInput) recInput.value = input.value;
+                            }
+                            if (!c.minQtyManual) {
+                                const minInput = wrapper.querySelector('input[data-field="minQty"]');
+                                const autoMin = Math.min(parseNum(c.despQty), parseNum(c.recQty));
+                                c.minQty = fmtQty(autoMin, 3);
+                                if (minInput) minInput.value = c.minQty;
+                            }
+                            if (!c.shortQtyManual) {
+                                const shortInput = wrapper.querySelector('input[data-field="shortQty"]');
+                                const diff = parseNum(c.despQty) - parseNum(c.recQty);
+                                c.shortQty = fmtQty(diff > 0.100 ? diff - 0.100 : 0, 3);
+                                if (shortInput) shortInput.value = c.shortQty;
+                            }
+                        } else if (field === 'recQty') {
+                            c.recQty = input.value;
+                            if (!c.minQtyManual) {
+                                const minInput = wrapper.querySelector('input[data-field="minQty"]');
+                                const autoMin = Math.min(parseNum(c.despQty), parseNum(c.recQty));
+                                c.minQty = fmtQty(autoMin, 3);
+                                if (minInput) minInput.value = c.minQty;
+                            }
+                            if (!c.shortQtyManual) {
+                                const shortInput = wrapper.querySelector('input[data-field="shortQty"]');
+                                const diff = parseNum(c.despQty) - parseNum(c.recQty);
+                                c.shortQty = fmtQty(diff > 0.100 ? diff - 0.100 : 0, 3);
+                                if (shortInput) shortInput.value = c.shortQty;
+                            }
+                        } else if (field === 'minQty') {
+                            c.minQtyManual = true;
+                            c.minQty = input.value;
+                        } else if (field === 'shortQty') {
+                            c.shortQtyManual = true;
+                            c.shortQty = input.value;
+                            const badge = wrapper.querySelector('[data-role="short-mode-badge"]');
+                            if (badge) badge.textContent = 'Man';
+                        } else {
+                            c[field] = input.value;
+                        }
+
+                        syncQuantityInputColors(wrapper);
+                        updateCardSummary(wrapper, c, index);
+                        updateTotals();
+                    });
+
+                    if (input.type === 'number') {
+                        input.addEventListener('focus', () => input.select());
+                    }
+                });
+
+                wrapper.querySelectorAll('[data-action="toggle"]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        c.collapsed = !c.collapsed;
+                        renderChallans();
+                    });
+                });
+
+                const discToggleBtn = wrapper.querySelector('[data-action="discount-type-toggle"]');
+                if (discToggleBtn) {
+                    discToggleBtn.addEventListener('click', () => {
+                        c.discountType = c.discountType === 'percent' ? 'fixed' : 'percent';
+                        renderChallans();
+                    });
+                }
+                wrapper.querySelectorAll('[data-action="discount-type"]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const newType = btn.dataset.value;
+                        if (c.discountType === newType) return;
+                        c.discountType = newType;
+                        renderChallans();
+                    });
+                });
+
+                const delBtn = wrapper.querySelector('[data-action="delete"]');
+                if (delBtn) {
+                    delBtn.addEventListener('click', () => {
+                        challans = challans.filter(item => item.id !== c.id);
+                        renderChallans();
+                        updateTotals();
+                        showToast('Entry removed');
+                    });
+                }
+
+                challansContainer.appendChild(wrapper);
+            });
+
+            if (mode === 'multiple') {
+                addChallanBtn.classList.remove('hidden');
+            } else {
+                addChallanBtn.classList.add('hidden');
+            }
+
+            updateTotals();
+        }
+
+        function updateCardSummary(wrapper, c, index) {
+            const calc = computeChallan(c);
+            const titleLabel = c.vehicleNo.trim()
+                ? `Entry #${index + 1} • ${c.vehicleNo.trim().toUpperCase()}`
+                : `Entry #${index + 1}`;
+
+            const titleEl = wrapper.querySelector('[data-role="card-title"]');
+            if (titleEl) titleEl.textContent = titleLabel;
+            const subEl = wrapper.querySelector('[data-role="card-subtitle"]');
+            if (subEl) subEl.textContent = `Payable: ${fmtCompact(calc.paybleAmt)} • ${fmtQty(calc.minQty, 0)} MT`;
+
+            const grossEl = wrapper.querySelector('[data-role="gross"]');
+            if (grossEl) grossEl.textContent = fmt(calc.grossAmt);
+            const tdsEl = wrapper.querySelector('[data-role="tds-amount"]');
+            if (tdsEl) tdsEl.textContent = fmt(calc.tdsAmt);
+            const shortEl = wrapper.querySelector('[data-role="short-amount"]');
+            if (shortEl) shortEl.textContent = calc.shortAmt.toFixed(2);
+            const hsdEl = wrapper.querySelector('[data-role="hsd-amount"]');
+            if (hsdEl) hsdEl.textContent = calc.hsdAmt.toFixed(2);
+            const dedEl = wrapper.querySelector('[data-role="total-deductions"]');
+            if (dedEl) dedEl.textContent = `- ${fmt(calc.totalDeduction)}`;
+            const discEl = wrapper.querySelector('[data-role="discount-amount"]');
+            if (discEl) discEl.textContent = fmt(calc.discountAmt);
+            const cardPayableEl = wrapper.querySelector('[data-role="card-payable"]');
+            if (cardPayableEl) cardPayableEl.textContent = fmt(calc.paybleAmt);
+        }
+
+        function updateTotals() {
+            const activeList = getActiveChallans();
+            let tDesp = 0, tRec = 0, tMin = 0, tGross = 0;
+            let tTds = 0, tShortQty = 0, tShortAmt = 0;
+            let tHsdQty = 0, tHsdAmt = 0, tAdv = 0, tBiltyAdv = 0, tDiscount = 0;
+            let tDeduction = 0, tPayble = 0;
+
+            activeList.forEach(c => {
+                const calc = computeChallan(c);
+                tDesp += calc.despQty;
+                tRec += calc.recQty;
+                tMin += calc.minQty;
+                tGross += calc.grossAmt;
+                tTds += calc.tdsAmt;
+                tShortQty += calc.shortQty;
+                tShortAmt += calc.shortAmt;
+                tHsdQty += calc.hsdQty;
+                tHsdAmt += calc.hsdAmt;
+                tAdv += calc.adv;
+                tBiltyAdv += calc.biltyAdv;
+                tDiscount += calc.discountAmt;
+                tDeduction += calc.totalDeduction;
+                tPayble += calc.paybleAmt;
+            });
+
+            const count = activeList.length;
+            const isMultiple = mode === 'multiple';
+
+            headerSummaryLabel.textContent = isMultiple ? 'Grand Payable Amt:' : 'Net Payable';
+            if (isMultiple) {
+                headerChallanCountBadge.textContent = `${count} Challan${count !== 1 ? 's' : ''}`;
+                headerChallanCountBadge.classList.remove('hidden');
+            } else {
+                headerChallanCountBadge.classList.add('hidden');
+            }
+
+            netPayableDisplay.textContent = fmt(tPayble);
+            grossDisplayHeader.textContent = fmtCompact(tGross);
+            totalDeductionsHeader.textContent = `-${fmtCompact(tDeduction)}`;
+
+            netPayableDisplayDark.textContent = fmt(tPayble);
+            headerSummaryLabelDark.textContent = isMultiple ? `Grand Payable Amount (${count} Challan${count !== 1 ? 's' : ''})` : 'Payable Amount';
+
+            breakdownTitle.textContent = isMultiple ? 'Grand Total Summary' : 'Payable Breakdown';
+            breakdownNetPayableTop.textContent = fmt(tPayble);
+
+            breakdownDespQty.textContent = `${fmtQty(tDesp)} MT`;
+            breakdownRecQty.textContent = `${fmtQty(tRec)} MT`;
+            breakdownMinQty.textContent = `${fmtQty(tMin)} MT`;
+
+            if (!isMultiple) {
+                const s = computeChallan(activeList[0]);
+                breakdownFormulaLabel.textContent = `Gross Amt. (${fmtQty(s.minQty)} × ${fmtCompact(s.rate)})`;
+                breakdownPercentLabel.textContent = `TDS (${s.tdsPercent}%)`;
+                breakdownDiscountLabel.textContent = s.discountType === 'percent' && s.discountValue > 0
+                    ? `Discount (${s.discountValue}%)`
+                    : 'Discount';
+            } else {
+                breakdownFormulaLabel.textContent = 'Total Gross Amt.';
+                breakdownPercentLabel.textContent = 'Total TDS';
+                breakdownDiscountLabel.textContent = 'Total Discount';
+            }
+
+            breakdownGross.textContent = fmt(tGross);
+            breakdownPercent.textContent = `- ${fmt(tTds)}`;
+            breakdownShortAmt.textContent = `- ${fmt(tShortAmt)}`;
+            breakdownHsdAmt.textContent = `- ${fmt(tHsdAmt)}`;
+            breakdownAdv.textContent = `- ${fmt(tAdv)}`;
+            breakdownBiltyAdv.textContent = `- ${fmt(tBiltyAdv)}`;
+            breakdownDiscount.textContent = `- ${fmt(tDiscount)}`;
+            breakdownTotalDeductions.textContent = `- ${fmt(tDeduction)}`;
+            breakdownNetLabel.textContent = isMultiple ? 'Grand Payable Amt' : 'Payable Amt';
+            breakdownNetPayable.textContent = fmt(tPayble);
+
+            return {
+                count, isMultiple,
+                tDesp, tRec, tMin, tGross,
+                tTds, tShortQty, tShortAmt,
+                tHsdQty, tHsdAmt, tAdv, tBiltyAdv, tDiscount,
+                tDeduction, tPayble
+            };
+        }
+
+        function setMode(newMode) {
+            mode = newMode;
+            const baseClasses = 'flex-1 py-1.5 text-[11.5px] font-bold rounded-full transition-all';
+
+            if (mode === 'single') {
+                modeSingleBtn.className = `${baseClasses} mode-selected`;
+                modeMultipleBtn.className = `${baseClasses} mode-idle-multiple`;
+            } else {
+                modeMultipleBtn.className = `${baseClasses} mode-selected`;
+                modeSingleBtn.className = `${baseClasses} mode-idle-single`;
+            }
+            renderChallans();
+        }
+
+        function showToast(message) {
+            toastMessage.textContent = message;
+            toast.classList.remove('opacity-0', 'translate-y-2', 'pointer-events-none');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-2', 'pointer-events-none');
+            }, 2500);
+        }
+
+        function copySummary() {
+            const activeList = getActiveChallans();
+            const totals = updateTotals();
+            let lines = [];
+
+            if (mode === 'single') {
+                const c = activeList[0];
+                const calc = computeChallan(c);
+                const discLabel = calc.discountType === 'percent' && calc.discountValue > 0
+                    ? `Discount (${calc.discountValue}%)`
+                    : 'Discount';
+                lines = [
+                    `*SHIV SHAKTI TRANSPORT*`,
+                    `Prop : Sumit Kumar Patel`,
+                    `Mob : 9438642597`,
+                    `Freight Calculation Summary`,
+                    `──────────────────`,
+                    ...(c.challanNo.trim() ? [`Challan No.: ${c.challanNo.trim()}`] : []),
+                    `Date: ${formatDateDisplay(c.date)}`,
+                    ...(c.transporterName.trim() ? [`Transporter: ${c.transporterName.trim()}`] : []),
+                    ...(c.vehicleNo.trim() ? [`Vehicle No.: ${c.vehicleNo.trim().toUpperCase()}`] : []),
+                    `──────────────────`,
+                    `Desp. Qty: ${fmtQty(calc.despQty)} MT`,
+                    `Rec. Qty: ${fmtQty(calc.recQty)} MT`,
+                    `Min. Qty: ${fmtQty(calc.minQty)} MT`,
+                    `Rate: ${fmtCompact(calc.rate)} / MT`,
+                    `*Gross Amt.: ${fmt(calc.grossAmt)}*`,
+                    `──────────────────`,
+                    `TDS (${calc.tdsPercent}%): - ${fmt(calc.tdsAmt)}`,
+                    `Short Qty: ${fmtQty(calc.shortQty)} MT`,
+                    `Short Amt: - ${fmt(calc.shortAmt)}`,
+                    `HSD Qty: ${fmtQty(calc.hsdQty)} Ltr`,
+                    `HSD Amt: - ${fmt(calc.hsdAmt)}`,
+                    `Bilty Adv: - ${fmt(calc.biltyAdv)}`,
+                    `Adv: - ${fmt(calc.adv)}`,
+                    ...(calc.discountAmt > 0 ? [`${discLabel}: - ${fmt(calc.discountAmt)}`] : []),
+                    `Total Deduction: - ${fmt(calc.totalDeduction)}`,
+                    `──────────────────`,
+                    `*PAYBLE AMT: ${fmt(calc.paybleAmt)}*`
+                ];
+            } else {
+                lines.push(`*SHIV SHAKTI TRANSPORT*`);
+                lines.push(`Prop : Sumit Kumar Patel`);
+                lines.push(`Mob : 9438642597`);
+                lines.push(`Multiple Challan Summary (${totals.count} Entries)`);
+                lines.push(`──────────────────`);
+                activeList.forEach((c, idx) => {
+                    const calc = computeChallan(c);
+                    lines.push(`*#${idx + 1}* ${c.challanNo ? `Challan: ${c.challanNo}` : ''} ${c.vehicleNo ? `| Veh: ${c.vehicleNo.toUpperCase()}` : ''}`);
+                    if (c.transporterName) lines.push(`Transporter: ${c.transporterName}`);
+                    lines.push(`Date: ${formatDateDisplay(c.date)}`);
+                    lines.push(`Min Qty: ${fmtQty(calc.minQty)} MT × ${fmtCompact(calc.rate)} = ${fmtCompact(calc.grossAmt)}`);
+                    if (calc.discountAmt > 0) {
+                        lines.push(`Discount${calc.discountType === 'percent' ? ` (${calc.discountValue}%)` : ''}: - ${fmtCompact(calc.discountAmt)}`);
+                    }
+                    lines.push(`Deduction: - ${fmtCompact(calc.totalDeduction)} | *Payble: ${fmtCompact(calc.paybleAmt)}*`);
+                    lines.push(``);
+                });
+                lines.push(`──────────────────`);
+                lines.push(`*GRAND TOTAL*`);
+                lines.push(`Desp. Qty: ${fmtQty(totals.tDesp)} MT | Rec: ${fmtQty(totals.tRec)} MT | Min: ${fmtQty(totals.tMin)} MT`);
+                lines.push(`Gross Amt.: ${fmt(totals.tGross)}`);
+                lines.push(`TDS: - ${fmt(totals.tTds)}`);
+                lines.push(`Short: ${fmtQty(totals.tShortQty)} MT | Short Amt: - ${fmt(totals.tShortAmt)}`);
+                lines.push(`HSD: ${fmtQty(totals.tHsdQty)} Ltr | HSD Amt: - ${fmt(totals.tHsdAmt)}`);
+                lines.push(`Bilty Adv: - ${fmt(totals.tBiltyAdv)}`);
+                lines.push(`Adv: - ${fmt(totals.tAdv)}`);
+                if (totals.tDiscount > 0) lines.push(`Discount: - ${fmt(totals.tDiscount)}`);
+                lines.push(`Total Deduction: - ${fmt(totals.tDeduction)}`);
+                lines.push(`──────────────────`);
+                lines.push(`*GRAND PAYBLE AMT: ${fmt(totals.tPayble)}*`);
+            }
+
+            const textArea = document.createElement('textarea');
+            textArea.value = lines.join('\n');
+            textArea.style.position = 'fixed';
+            textArea.style.left = '-9999px';
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+
+            try {
+                const successful = document.execCommand('copy');
+                showToast(successful ? 'Summary copied for WhatsApp!' : 'Could not copy.');
+            } catch (err) {
+                showToast('Copy failed.');
+            }
+            document.body.removeChild(textArea);
+        }
+
+        function buildFallbackPrintHtml(activeList, totals, today) {
+            const first = activeList[0];
+            const showInfoBar = mode === 'single';
+            const showLeadingMetaCols = mode === 'multiple';
+
+            const infoBarHtml = showInfoBar ? `
+                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; font-size:11px; margin-bottom:10px; padding:6px 10px; border:1px solid #cbd5e1; background:#f8fafc;">
+                    <div><strong>Challan No.:</strong> ${escapeHtml(first.challanNo || '-')}</div>
+                    <div><strong>Date:</strong> ${formatDateDisplay(first.date)}</div>
+                    <div><strong>Transporter Name:</strong> ${escapeHtml(first.transporterName || '-')}</div>
+                    <div><strong>Vehicle No.:</strong> ${escapeHtml((first.vehicleNo || '-').toUpperCase())}</div>
+                </div>
+            ` : '';
+
+            const rowsHtml = activeList.map((c, idx) => {
+                const calc = computeChallan(c);
+                const discountCell = calc.discountAmt > 0
+                    ? (calc.discountType === 'percent'
+                        ? `${fmtExcelAmt(calc.discountAmt, 0)} (${calc.discountValue}%)`
+                        : fmtExcelAmt(calc.discountAmt, 0))
+                    : '0';
+
+                return `
+                    <tr>
+                        <td>${idx + 1}</td>
+                        ${showLeadingMetaCols ? `
+                            <td>${formatDateDisplay(c.date)}</td>
+                            <td>${escapeHtml(c.challanNo || '-')}</td>
+                            <td>${escapeHtml(c.transporterName || '-')}</td>
+                            <td>${escapeHtml((c.vehicleNo || '-').toUpperCase())}</td>
+                        ` : ''}
+                        <td>${fmtQty(calc.despQty, 3)}</td>
+                        <td>${fmtQty(calc.recQty, 3)}</td>
+                        <td>${fmtQty(calc.minQty, 3)}</td>
+                        <td>${fmtExcelAmt(calc.rate, 0)}</td>
+                        <td>${fmtExcelAmt(calc.grossAmt, 0)}</td>
+                        <td>${fmtExcelAmt(calc.tdsAmt, 0)}</td>
+                        <td>${calc.shortAmt > 0 ? fmtExcelAmt(calc.shortAmt, 0) : '0'}</td>
+                        <td>${calc.hsdAmt > 0 ? fmtExcelAmt(calc.hsdAmt, 0) : '0'}</td>
+                        <td>${fmtExcelAmt(calc.adv, 0)}</td>
+                        <td>${fmtExcelAmt(calc.biltyAdv, 0)}</td>
+                        <td class="col-discount">${discountCell}</td>
+                        <td>${fmtExcelAmt(calc.totalDeduction, 0)}</td>
+                        <td class="col-payble">${fmtExcelAmt(calc.paybleAmt, 0)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            printInvoice.innerHTML = `
+                <div style="width:100%; background:#ffffff;">
+                    <div style="text-align:center; margin-bottom:12px;">
+                        <h1 style="font-size:20px; font-weight:800; letter-spacing:0.5px; margin:0; color:#000000;">SHIV SHAKTI TRANSPORT</h1>
+                        <p style="font-size:12px; font-weight:600; color:#111827; margin:2px 0 0 0;">Prop : Sumit Kumar Patel &nbsp;|&nbsp; Mob : 9438642597</p>
+                        <p style="font-size:11px; color:#374151; margin:2px 0 0 0;">Freight Statement &nbsp;|&nbsp; Print Date: ${today}</p>
+                    </div>
+                    ${infoBarHtml}
+                    <table class="excel-table print-break-inside-avoid">
+                        <thead>
+                            <tr>
+                                <th>SL<br>NO.</th>
+                                ${showLeadingMetaCols ? `
+                                    <th>DATE</th>
+                                    <th>CHALLAN<br>NO.</th>
+                                    <th>TRANSPORTER<br>NAME</th>
+                                    <th>VEHICLE<br>NO.</th>
+                                ` : ''}
+                                <th>DESP. QTY</th>
+                                <th>REC.QTY</th>
+                                <th>MIN. QTY</th>
+                                <th>RATE</th>
+                                <th>Gross Amt.</th>
+                                <th>TDS</th>
+                                <th>SHORT<br>AMT</th>
+                                <th>HSD AMT</th>
+                                <th>ADV</th>
+                                <th>BILTY ADV</th>
+                                <th>DISCOUNT</th>
+                                <th>TOTAL<br>DEDUCTION</th>
+                                <th>PAYBLE AMT</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                            <tr class="excel-total-row">
+                                ${showLeadingMetaCols
+                                    ? `<td colspan="5" style="text-align:right; padding-right:8px;">TOTAL</td>`
+                                    : `<td>TOTAL</td>`
+                                }
+                                <td></td>
+                                <td></td>
+                                <td></td>
+                                <td></td>
+                                <td>${fmtExcelAmt(totals.tGross, 0)}</td>
+                                <td>${fmtExcelAmt(totals.tTds, 0)}</td>
+                                <td>${fmtExcelAmt(totals.tShortAmt, 0)}</td>
+                                <td>${fmtExcelAmt(totals.tHsdAmt, 0)}</td>
+                                <td>${fmtExcelAmt(totals.tAdv, 0)}</td>
+                                <td>${fmtExcelAmt(totals.tBiltyAdv, 0)}</td>
+                                <td class="col-discount">${fmtExcelAmt(totals.tDiscount, 0)}</td>
+                                <td>${fmtExcelAmt(totals.tDeduction, 0)}</td>
+                                <td class="col-payble">${fmtExcelAmt(totals.tPayble, 0)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function createPdfDocument() {
+            const activeList = getActiveChallans();
+            const totals = updateTotals();
+            const today = new Date().toLocaleDateString('en-IN', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric'
+            });
+
+            const jsPDFCtor = window.jspdf && window.jspdf.jsPDF;
+            if (!jsPDFCtor) {
+                return { doc: null, activeList, totals, today, fileName: `Freight_Statement_${getTodayISO()}.pdf` };
+            }
+
+            const doc = new jsPDFCtor({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+            const pageWidth = doc.internal.pageSize.getWidth();
+
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(16);
+            doc.setTextColor(0, 0, 0);
+            doc.text('SHIV SHAKTI TRANSPORT', pageWidth / 2, 13, { align: 'center' });
+
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9.5);
+            doc.setTextColor(31, 41, 55);
+            doc.text('Prop: Sumit Kumar Patel | Mob: 9438642597', pageWidth / 2, 18.5, { align: 'center' });
+
+            doc.setFontSize(9);
+            doc.setTextColor(55, 65, 81);
+            doc.text(`Freight Statement | Print Date: ${today}`, pageWidth / 2, 23.5, { align: 'center' });
+
+            let startY = 29;
+            if (mode === 'single') {
+                const first = activeList[0];
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(8.5);
+                doc.setTextColor(15, 23, 42);
+                const infoLine = `Challan No.: ${first.challanNo || '-'}      Date: ${formatDateDisplay(first.date)}      Transporter Name: ${first.transporterName || '-'}      Vehicle No.: ${(first.vehicleNo || '-').toUpperCase()}`;
+                doc.text(infoLine, 10, 29);
+                startY = 32;
+            }
+
+            const isMulti = mode === 'multiple';
+            const head = [[
+                'SL\nNO.',
+                ...(isMulti ? ['DATE', 'CHALLAN\nNO.', 'TRANSPORTER\nNAME', 'VEHICLE\nNO.'] : []),
+                'DESP. QTY',
+                'REC.QTY',
+                'MIN. QTY',
+                'RATE',
+                'Gross Amt.',
+                'TDS',
+                'SHORT\nAMT',
+                'HSD AMT',
+                'ADV',
+                'BILTY ADV',
+                'DISCOUNT',
+                'TOTAL\nDEDUCTION',
+                'PAYBLE AMT'
+            ]];
+
+            const body = activeList.map((c, idx) => {
+                const calc = computeChallan(c);
+                const discText = calc.discountAmt > 0
+                    ? (calc.discountType === 'percent'
+                        ? `${fmtExcelAmt(calc.discountAmt, 0)} (${calc.discountValue}%)`
+                        : fmtExcelAmt(calc.discountAmt, 0))
+                    : '0';
+
+                return [
+                    String(idx + 1),
+                    ...(isMulti ? [
+                        formatDateDisplay(c.date),
+                        c.challanNo || '-',
+                        c.transporterName || '-',
+                        (c.vehicleNo || '-').toUpperCase()
+                    ] : []),
+                    fmtQty(calc.despQty, 3),
+                    fmtQty(calc.recQty, 3),
+                    fmtQty(calc.minQty, 3),
+                    fmtExcelAmt(calc.rate, 0),
+                    fmtExcelAmt(calc.grossAmt, 0),
+                    fmtExcelAmt(calc.tdsAmt, 0),
+                    calc.shortAmt > 0 ? fmtExcelAmt(calc.shortAmt, 0) : '0',
+                    calc.hsdAmt > 0 ? fmtExcelAmt(calc.hsdAmt, 0) : '0',
+                    fmtExcelAmt(calc.adv, 0),
+                    fmtExcelAmt(calc.biltyAdv, 0),
+                    discText,
+                    fmtExcelAmt(calc.totalDeduction, 0),
+                    fmtExcelAmt(calc.paybleAmt, 0)
+                ];
+            });
+
+            const totalRowIndex = body.length;
+            body.push([
+                'TOTAL',
+                ...(isMulti ? ['', '', '', ''] : []),
+                '', '', '', '',
+                fmtExcelAmt(totals.tGross, 0),
+                fmtExcelAmt(totals.tTds, 0),
+                fmtExcelAmt(totals.tShortAmt, 0),
+                fmtExcelAmt(totals.tHsdAmt, 0),
+                fmtExcelAmt(totals.tAdv, 0),
+                fmtExcelAmt(totals.tBiltyAdv, 0),
+                fmtExcelAmt(totals.tDiscount, 0),
+                fmtExcelAmt(totals.tDeduction, 0),
+                fmtExcelAmt(totals.tPayble, 0)
+            ]);
+
+            if (typeof doc.autoTable === 'function') {
+                doc.autoTable({
+                    head,
+                    body,
+                    startY,
+                    margin: { left: 10, right: 10 },
+                    theme: 'grid',
+                    styles: {
+                        font: 'helvetica',
+                        fontSize: isMulti ? 7.2 : 8.5,
+                        cellPadding: 2,
+                        halign: 'center',
+                        valign: 'middle',
+                        textColor: [17, 24, 39],
+                        lineColor: [156, 163, 175],
+                        lineWidth: 0.25
+                    },
+                    headStyles: {
+                        fillColor: [224, 231, 255],
+                        textColor: [15, 23, 42],
+                        fontStyle: 'bold'
+                    },
+                    didParseCell: (data) => {
+                        if (data.section === 'body' && data.row.index === totalRowIndex) {
+                            data.cell.styles.fillColor = [255, 255, 0];
+                            data.cell.styles.textColor = [220, 38, 38];
+                            data.cell.styles.fontStyle = 'bold';
+                        } else if (data.section === 'body') {
+                            const discCol = isMulti ? 15 : 11;
+                            const paybleCol = isMulti ? 17 : 13;
+                            if (data.column.index === discCol) {
+                                data.cell.styles.textColor = [234, 88, 12];
+                                data.cell.styles.fontStyle = 'bold';
+                            } else if (data.column.index === paybleCol) {
+                                data.cell.styles.textColor = [22, 163, 74];
+                                data.cell.styles.fontStyle = 'bold';
+                            }
+                        }
+                    }
+                });
+            }
+
+            return { doc, activeList, totals, today, fileName: `Freight_Statement_${getTodayISO()}.pdf` };
+        }
+
+        function exportPDF() {
+            const { doc, activeList, totals, today, fileName } = createPdfDocument();
+            if (!doc) {
+                buildFallbackPrintHtml(activeList, totals, today);
+                window.print();
+                return;
+            }
+
+            try {
+                if (window.AndroidInterface && typeof window.AndroidInterface.savePdfBase64 === 'function') {
+                    const base64 = doc.output('datauristring').split(',')[1];
+                    window.AndroidInterface.savePdfBase64(fileName, base64);
+                    showToast('PDF sent to Android storage');
+                    return;
+                }
+            } catch (_) {}
+
+            try {
+                doc.save(fileName);
+                showToast('PDF exported');
+            } catch (err) {
+                try {
+                    const blob = doc.output('blob');
+                    const url = URL.createObjectURL(blob);
+                    window.open(url, '_blank');
+                    showToast('PDF opened');
+                } catch (err2) {
+                    buildFallbackPrintHtml(activeList, totals, today);
+                    window.print();
+                }
+            }
+        }
+
+        async function sharePDF() {
+            const { doc, fileName, totals } = createPdfDocument();
+            if (!doc) {
+                showToast('PDF library not loaded');
+                return;
+            }
+
+            const shareText = `SHIV SHAKTI TRANSPORT - Freight Statement (Payble: Rs. ${fmtExcelAmt(totals.tPayble, 0)})`;
+            const dataUri = doc.output('datauristring');
+            const base64 = dataUri.split(',')[1];
+            const pdfBlob = doc.output('blob');
+            const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+
+            // 1. Try native Android WebView bridges (for custom APK wrappers with FileProvider)
+            try {
+                const bridges = [
+                    window.AndroidInterface,
+                    window.Android,
+                    window.JSBridge,
+                    window.WebViewBridge
+                ].filter(Boolean);
+
+                for (const bridge of bridges) {
+                    const fnNames = [
+                        'shareWhatsAppPdfBase64',
+                        'sharePdfToWhatsApp',
+                        'sharePdfBase64',
+                        'shareFileBase64'
+                    ];
+                    for (const fn of fnNames) {
+                        if (typeof bridge[fn] === 'function') {
+                            bridge[fn](fileName, base64, shareText);
+                            showToast('Sharing PDF to WhatsApp...');
+                            return;
+                        }
+                    }
+                }
+            } catch (_) {}
+
+            // 2. Try Web Share API with PDF file ONLY
+            try {
+                if (navigator.share && navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+                    await navigator.share({
+                        files: [pdfFile],
+                        title: 'Freight Statement PDF'
+                    });
+                    showToast('Shared PDF!');
+                    return;
+                }
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;
+            }
+
+            // 3. Fallback: Save/download the PDF file
+            try {
+                doc.save(fileName);
+                showToast('APK cannot attach PDF directly. PDF saved to Downloads.');
+                return;
+            } catch (_) {}
+
+            try {
+                const url = URL.createObjectURL(pdfBlob);
+                window.open(url, '_blank', 'noopener,noreferrer');
+                setTimeout(() => URL.revokeObjectURL(url), 60000);
+                showToast('Opened PDF file.');
+            } catch (_) {
+                showToast('Unable to share or save PDF in this APK.');
+            }
+        }
+
+        function resetForm() {
+            nextChallanId = 1;
+            challans = [createEmptyChallan()];
+            renderChallans();
+            showToast('Calculator reset');
+        }
+
+        // Event Listeners
+        themeToggleBtn.addEventListener('click', toggleTheme);
+        modeSingleBtn.addEventListener('click', () => setMode('single'));
+        modeMultipleBtn.addEventListener('click', () => setMode('multiple'));
+        addChallanBtn.addEventListener('click', () => {
+            challans.push(createEmptyChallan());
+            renderChallans();
+            showToast(`Entry #${challans.length} added`);
+        });
+        copyBtn.addEventListener('click', copySummary);
+        exportPdfBtn.addEventListener('click', exportPDF);
+        sharePdfBtn.addEventListener('click', sharePDF);
+        resetBtnTop.addEventListener('click', resetForm);
+        resetBtnBottom.addEventListener('click', resetForm);
+
+        window.addEventListener('DOMContentLoaded', () => {
+            try {
+                const saved = localStorage.getItem('sst_theme');
+                if (saved === 'dark') {
+                    applyTheme(true);
+                }
+            } catch (_) {}
+            setMode('single');
+            renderChallans();
+        });
+    </script>
+</body>
+</html>
